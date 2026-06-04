@@ -1,0 +1,168 @@
+// Copyright 2015 gRPC authors.
+//
+// Licensed under the Apache License, Version 2.0 (the "License");
+// you may not use this file except in compliance with the License.
+// You may obtain a copy of the License at
+//
+//     http://www.apache.org/licenses/LICENSE-2.0
+//
+// Unless required by applicable law or agreed to in writing, software
+// distributed under the License is distributed on an "AS IS" BASIS,
+// WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+// See the License for the specific language governing permissions and
+// limitations under the License.
+
+syntax = "proto3";
+
+option go_package = "library/proto/driver;driver";
+
+package driver;
+
+// The driver service definition.
+service DriverService {
+  // Update Location of Driver
+  rpc DriverLocation (stream LocationRequest) returns (stream LocationResponse) {}
+
+  // New Job for Driver
+  rpc DriverNewJob (stream NewJobRequest) returns (stream NewJobResponse) {}
+}
+
+// The request message containing location details.
+message LocationRequest {
+  double latitude = 1; 
+  double longitude = 2;
+  double batteryLevel = 3;
+  string networkMode = 4;
+  string networkBandwidth = 5;
+  string gpsStatus = 6;
+  string gpsMode = 7;
+  bool inBooking = 8;
+  double distanceTravelled = 9;
+  string cityId = 10;
+  string zoneId = 11;
+  string storeId = 12;
+  string jobId = 13;
+  double locationHeading = 14;
+  int32 jobFor = 15;
+  int32 jobStatus = 16;
+  double averageSpeed = 17;
+  string averageSpeedUnit = 18;
+  string dcStoreId = 19;
+  int32 eta = 20;
+  bool inBackground = 21;
+  string appVersion = 22;
+  int32 deviceType = 23;
+  string deviceMake = 24;
+  string deviceModel = 25;
+  string deviceOsVersion = 26;
+}
+
+// The response message containing the response message
+message LocationResponse {
+  string response = 1;
+}
+
+// The request message containing booking details for new booking
+message NewJobResponse {
+  int32 action = 1;
+  string jobId = 4;
+  string orderId = 5;
+  string pickupAddress = 6;
+  string deliveryAddress = 7;
+  int32 serverTime = 8;
+  string mqttTopic = 9;
+  int32 ExpiryTimer = 10;
+  double distance = 11;
+  int32 paymentType = 12;
+  string paymentTypeText = 13;
+  double deliveryFee = 15;
+  string currency = 17;
+  string currencySymbol = 18;
+  string mileageMetric = 19;
+  int32 bookingType = 20;
+  int32 jobFor = 24;
+  string jobForText = 25;
+  bool isCorporateBooking = 26;
+  string customerName = 27;
+  string customerNumber = 28;
+  string customerId = 29;
+  repeated string jobIds = 32;
+  repeated string packageIds = 33;
+  CreateBy createBy = 36;
+  string customerProfilePic = 37;
+  double tip = 38;
+  bool otpRequired = 39;
+  string towTruckServices = 44;
+  double cashCollection = 47;
+  Status status = 49;
+  string commodity = 50;
+  double pickupDeadheadTime = 51;
+  double dropDeadheadTime = 52;
+  double pickupDeadheadDistance = 53;
+  double dropDeadheadDistance = 54;
+  string weightUnit = 55;
+  bool isRental = 56;
+  RentalPackageDetails rentalPackageDetails = 57;
+  bool isMultiStops = 58;
+  repeated Address multiStops = 59;
+  int64 bookingDateTimestamp = 60;
+}
+
+message Address {
+  string dropPlaceId = 1;
+  string dropPlaceName = 2;
+  string dropAddress = 3;
+  string dropCity = 4;
+  string dropArea = 5;
+  string dropState = 6;
+  string dropPostalCode = 7;
+  string dropCountry = 8;
+  string specialPickup = 9;
+  string dropTaggedAs = 10;
+  Location location = 11;
+  string id = 12;
+  int32 status = 13;
+  string statusText = 14;
+}
+
+message Location {
+  double dropLongitude = 1;
+  double dropLatitude = 2;
+}
+
+message RentalPackageDetails {
+  string id = 1;
+  string planName = 2;
+  string cityId = 3;
+  string cityName = 4;
+  double numberOfHoursIncluded = 5;
+  double mileageIncluded = 6;
+  string mileageUnits = 7;
+  string description = 8;
+  double priceOfPlan = 9;
+  double overageHourRate = 10;
+  double overageMileageRate = 11;
+}
+
+message CreateBy {
+  int32 createdBy = 1;
+  string createdByText = 2;
+  string userId = 3;
+  string name = 4;
+  string email = 5;
+  string mobile = 6;
+  string countryCode = 7;
+  string role = 8;
+} 
+
+message Status {
+  int32 status = 1;
+  string statusText = 2;
+  string updatedOn = 3;
+  int64 updatedOnTimeStamp = 4;
+}
+
+// The response message containing the response message
+message NewJobRequest {
+  string response = 1;
+}

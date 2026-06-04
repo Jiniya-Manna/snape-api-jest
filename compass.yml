@@ -1,0 +1,15 @@
+id: ari:cloud:compass:e71fa5dd-9366-49b6-ada4-dda2cf45ae26:component/b0fb7401-c904-45be-b0e6-f73c9c75832b/dba348db-5809-49da-80eb-48317a781f4e
+name: jest_automation_testing
+description: null
+ownerId: null
+configVersion: 1
+typeId: SERVICE
+fields:
+  tier: 4
+links:
+  - name: null
+    type: REPOSITORY
+    url: https://bitbucket.org/snape_cabs/jest_automation_testing
+labels:
+  - bitbucket-import
+customFields: []

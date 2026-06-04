@@ -1,0 +1,575 @@
+import { testEnv } from "../../utils/test-env";
+import { customerLogin } from "../../utils/customer-login";
+import { fareEstimateAll } from "../../api/customer/fareEstimateAll";
+import { getAllOnlineVehicles } from "../../api/customer/getAllOnlineVehicles";
+import { lastDuePayment } from "../../api/customer/lastDuePayment";
+import { confirmPickup } from "../../api/customer/confirmPickup";
+import { bookRide } from "../../api/customer/bookRide";
+import { driverSignin } from "../../utils/driver-login";
+import { scanQRForVehicle } from "../../api/driver/scanQRForVehicle";
+import { driverAvailability } from "../../api/driver/driverAvailability";
+import { driverLocation } from "../../api/driver/driverLocation";
+import { jobAcknowledge } from "../../api/driver/jobAcknowledge";
+import { configToken } from "../../api/customer/configToken";
+import { respondToBooking } from "../../api/driver/respondToBooking";
+import { updateRideStatus } from "../../api/driver/updateRideStatus";
+import { markAsPaid } from "../../api/driver/markAsPaid";
+import { reviewAndRating } from "../../api/driver/reviewAndRating";
+import { bookingDetails } from "../../api/customer/bookingDetails";
+import { viewAccounts } from "../../api/customer/viewAccounts";
+import { storeCategorySettings } from "../../api/customer/storeCategorySettings";
+import { odrdToken } from "../../api/customer/odrdToken";
+import { formatDate } from "../../utils/format-date";
+import { customerRating } from "../../api/customer/customerRating";
+import { ratableAttribute } from "../../api/customer/ratableAttribute";
+import { activeRide } from "../../api/customer/activeRides";
+import { viewPromoCodes } from "../../api/customer/viewPromoCodes";
+import { applyPromoCode } from "../../api/customer/applyPromoCode";
+
+describe("Normal City Ride booking flow by applying promo code", () => {
+  let customerAuthToken: string;
+  let jobId: string;
+  let driverAuthToken: string;
+  const vehicleId = testEnv.VEHICLE_ID;
+  let estimateId: string;
+  let vehicleTypeId: string | undefined;
+  let otpId: number;
+  const pickup =
+    "19, DN Block, Sector V, Bidhannagar, Kolkata, West Bengal 700091, India";
+  const drop =
+    "BJ Market Complex, BJ Block, Sector II, Bidhannagar, Kolkata, West Bengal, India";
+  const dropLatLong = "22.590658,88.4258188";
+  let actualFare: number;
+  let discountedFare: number;
+  let discount: number;
+  let promoCode: string;
+  let promoId: string;
+
+  // Sign In as a customer
+  test("Sign In as a [customer]", async () => {
+    customerAuthToken = await customerLogin();
+    expect(customerAuthToken).not.toBe(null);
+  });
+
+  test("Get config auth token", async () => {
+    const configTokenResponse = await configToken(customerAuthToken);
+    expect(configTokenResponse.message).toBe("Success.");
+    customerAuthToken = configTokenResponse.data.token.accessToken;
+  });
+
+  // Get the fare estimate for all vehicle types
+  test("Fare Estimate All as a [customer]", async () => {
+    try {
+      const fareEstimateResponse = await fareEstimateAll(
+        customerAuthToken,
+        pickup,
+        drop,
+        dropLatLong
+      );
+      estimateId = fareEstimateResponse.data[0].estimateId;
+      actualFare = fareEstimateResponse.data[0].subTotal;
+      expect(fareEstimateResponse.message).toBe("Success.");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // View all the accounts
+  test("View all the accounts", async () => {
+    try {
+      const viewAccountsResponse = await viewAccounts(customerAuthToken);
+      expect(viewAccountsResponse.message).toBe("Success.");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Store category settings
+  test("Store category settings", async () => {
+    try {
+      const storeCategorySettingsResponse = await storeCategorySettings(
+        customerAuthToken
+      );
+      expect(storeCategorySettingsResponse.message).toBe("Success.");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Get all online vehicles
+  test("Get all online vehicles as a [customer] and store the city vehicle type id", async () => {
+    try {
+      const onlineVehicleResponse = await getAllOnlineVehicles(
+        customerAuthToken
+      );
+      expect(onlineVehicleResponse.message).toBe("Success");
+      expect(onlineVehicleResponse.data.customerData.id).toBe(
+        testEnv.CUSTOMER_ID
+      );
+
+      const vehicleCityRideType = onlineVehicleResponse.data.vehicleTypes.find(
+        (vehicleType) => vehicleType.typeName === testEnv.VEHICLE_TYPE_NAME_CITY
+      );
+      vehicleTypeId = vehicleCityRideType?.typeId;
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  test("View the promo codes for that customer", async () => {
+    try {
+      if (vehicleTypeId) {
+        const viewPromoCodeResponse = await viewPromoCodes(
+          customerAuthToken,
+          vehicleTypeId
+        );
+        expect(viewPromoCodeResponse.message).toBe("Success");
+
+        viewPromoCodeResponse.data.forEach((data) => {
+          if (data.code === "SNAPETEST30") {
+            promoCode = data.code;
+            promoId = data.promo_id;
+          }
+        });
+      }
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  test("Apply the Promo code as a [customer]", async () => {
+    try {
+      if (vehicleTypeId) {
+        const applyPromoCodeResponse = await applyPromoCode(
+          customerAuthToken,
+          vehicleTypeId,
+          promoCode,
+          promoId,
+          actualFare
+        );
+
+        expect(applyPromoCodeResponse.message).toBe("PROMO APPLIED");
+        discountedFare = applyPromoCodeResponse.total_amt;
+        discount = applyPromoCodeResponse.reduced_amt;
+        expect((0.3 * actualFare).toFixed(2)).toBe(discount.toFixed(2));
+        expect((actualFare - discount).toFixed(2)).toBe(
+          discountedFare.toFixed(2)
+        );
+      }
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Get the fare estimate for all vehicle types
+  test("Fare Estimate All after applying the promo code as a [customer]", async () => {
+    try {
+      const fareEstimateResponse = await fareEstimateAll(
+        customerAuthToken,
+        pickup,
+        drop,
+        dropLatLong,
+        "",
+        promoCode,
+        promoId
+      );
+
+      estimateId = fareEstimateResponse.data[0].estimateId;
+      actualFare = fareEstimateResponse.data[0].subTotal;
+      expect(fareEstimateResponse.message).toBe("Success.");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // ODRD token
+  test("ODRD Token", async () => {
+    try {
+      const odrdTokenResponse = await odrdToken();
+      expect(odrdTokenResponse.message).toBe("Success");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Get the last due payment details
+  test("Last Due payment details as a [customer]", async () => {
+    try {
+      const lastDuePayResponse = await lastDuePayment(customerAuthToken);
+
+      expect(lastDuePayResponse.message).toBe("Success.");
+      expect(lastDuePayResponse.data).not.toBe(null);
+      expect(lastDuePayResponse.data.isLastDueAvailable).not.toBe(null);
+      expect(lastDuePayResponse.data.lastDueMsg).not.toBe(null);
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Confirm the pickup location
+  test("Confirm Pickup as a [customer]", async () => {
+    try {
+      const pickupResponse = await confirmPickup(customerAuthToken);
+      expect(pickupResponse.message).toBe("Success");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Driver Sign In
+  test("[Driver] Sign In", async () => {
+    try {
+      const driverSignIn = await driverSignin(testEnv.DRIVER_MOBILE);
+      driverAuthToken = driverSignIn.data.token.accessToken;
+      expect(driverSignIn.data.driverId).not.toBe(null);
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Scan QR to assign the vehicle
+  test("Scan QR to login to city vehicle as a [driver]", async () => {
+    try {
+      const scanResponse = await scanQRForVehicle(
+        driverAuthToken,
+        testEnv.VEHICLE_ID
+      );
+
+      expect(scanResponse.message).toBe("Success.");
+      expect(scanResponse.data.vehicleTyps[0].vehicleId).toBe(vehicleId);
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Make the driver online
+  test("Check driver availability and make him online with the city EV as a [driver]", async () => {
+    try {
+      const driverAvailabilityResponse = await driverAvailability(
+        driverAuthToken,
+        3,
+        testEnv.VEHICLE_ID,
+        testEnv.CITY_ID,
+        testEnv.STORE_ID
+      );
+
+      expect(driverAvailabilityResponse.message).toBe("Success");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Book the ride as a customer
+  test("Book the city ride as a [customer] ", async () => {
+    try {
+      if (vehicleTypeId) {
+        const rideBookPayload = {
+          amount: `${actualFare}`,
+          areaPickupId: "",
+          areaPickupTitle: "",
+          areaZoneId: "",
+          areaZoneTitle: "",
+          bookingDate: formatDate(),
+          bookingPreference: "",
+          bookingService: "",
+          bookingType: 1,
+          cardId: "",
+          cardType: "",
+          customerCountryCode: " ",
+          customerEmail: testEnv.CUSTOMER_EMAIL,
+          customerName: testEnv.CUSTOMER_NAME,
+          customerNumber: testEnv.CUSTOMER_MOBILE,
+          deviceId: "af4fdbf504a70928",
+          deviceTime: formatDate(),
+          deviceType: 2,
+          distFare: "0.0",
+          distance: "2.53",
+          dropAddress:
+            "BJ Market Complex, BJ Block, Sector II, Bidhannagar, Kolkata, West Bengal, India",
+          dropArea: "",
+          dropCity: "",
+          dropCountry: "",
+          dropLatitude: "22.590658",
+          dropLongitude: "88.4258188",
+          dropPlaceId: "",
+          dropPlaceName: "BJ Market Complex",
+          dropPostalCode: "",
+          dropState: "",
+          dropTaggedAs: "BJ Market Complex",
+          duration: "9.0",
+          dropEloc: "",
+          estimateId,
+          extraNotes: "",
+          favoriteDriverId: "",
+          instituteUserId: "",
+          isMultiStop: false,
+          isSomeOneElseBooking: 0,
+          last4: "",
+          multiStops: [],
+          numOfPassanger: "",
+          onlinePaymentMethod: 1,
+          packageId: "",
+          paidBy: "",
+          payByRewardWallet: false,
+          payByWallet: "1",
+          paymentGatewayName: "paymentType",
+          paymentType: 1,
+          pickupAddress:
+            "19, DN Block, Sector V, Bidhannagar, Kolkata, West Bengal 700091, India",
+          pickupArea: "",
+          pickupCity: "",
+          pickupCountry: "India",
+          pickupLatitude: "22.5774914",
+          pickupLongitude: "88.43132829999999",
+          pickupPlaceId: "",
+          pickupPlaceName: "Kolkata",
+          pickupPostalCode: "700156",
+          pickupState: "",
+          pickupTaggedAs: "Kolkata",
+          promoCode,
+          promoCodeId: promoId,
+          serviceType: 2,
+          timeFare: "0.00",
+          userVehicleId: "",
+          vehicleTypeId,
+        };
+
+        const bookRideResponse = await bookRide(
+          rideBookPayload,
+          customerAuthToken
+        );
+
+        jobId = bookRideResponse.data.bookingId;
+        console.log(jobId, "JOB BOOKING ID::");
+        expect(jobId).not.toBe(null);
+        expect(bookRideResponse.message).toBe(
+          "Thanks for the booking ! We will get the best possible rider and send you the booking details shortly !"
+        );
+      }
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Check the location of the driver
+  test("Check driver location as a [driver]", async () => {
+    try {
+      const checkDriverLocation = await driverLocation(driverAuthToken);
+      expect(checkDriverLocation.message).toBe("Success");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  if (testEnv.IS_BACKEND_ISSUE === "false") {
+    // Acknowledge the ride as a driver
+    test("Acknowledge the ride as a driver", async () => {
+      try {
+        const acknowledgeRideResponse = await jobAcknowledge(
+          jobId,
+          driverAuthToken
+        );
+        expect(acknowledgeRideResponse?.message).toBe("Success");
+      } catch (error) {
+        console.log(error);
+        expect(error).toBe(null);
+      }
+    });
+
+    // Respond to the booking
+    test("Respond to the booking as a [driver]", async () => {
+      try {
+        const respondToBookingResponse = await respondToBooking(
+          driverAuthToken,
+          jobId
+        );
+        expect(respondToBookingResponse.message).toBe("Success");
+      } catch (error) {
+        console.log(error);
+        expect(error).toBe(null);
+      }
+    });
+
+    // Get the booking details as the customer
+    test("Get the booking details as the [customer]", async () => {
+      try {
+        const customerBookingDetails = await bookingDetails(
+          customerAuthToken,
+          jobId
+        );
+        otpId = customerBookingDetails.data.customerOtp;
+        expect(customerBookingDetails.message).toBe("Success.");
+        expect(otpId).not.toBe(null);
+      } catch (error) {
+        console.log(error);
+        expect(error).toBe(null);
+      }
+    });
+
+    // Update the Ride status
+    test("Update Ride status as [driver] as got the ride", async () => {
+      try {
+        const updateRideResponse: { message: string } = await updateRideStatus(
+          driverAuthToken,
+          jobId,
+          6,
+          "",
+          "customerOtp"
+        );
+        expect(updateRideResponse.message).toBe("Success.");
+      } catch (error) {
+        console.log(error);
+        expect(error).toBe(null);
+      }
+    });
+
+    // Update the Ride status
+    test("Update Ride status as [driver] as reached the pickup location", async () => {
+      try {
+        const updateRideResponse: { message: string } = await updateRideStatus(
+          driverAuthToken,
+          jobId,
+          7,
+          "",
+          "customerOtp"
+        );
+        expect(updateRideResponse.message).toBe("Success.");
+      } catch (error) {
+        console.log(error);
+        expect(error).toBe(null);
+      }
+    });
+
+    // Update the Ride status
+    test("Update Ride status as [driver] started the ride", async () => {
+      try {
+        const updateRideResponse: { message: string } = await updateRideStatus(
+          driverAuthToken,
+          jobId,
+          9,
+          `${otpId}`,
+          "customerOtp"
+        );
+        expect(updateRideResponse.message).toBe("Success.");
+      } catch (error) {
+        console.log(error);
+        expect(error).toBe(null);
+      }
+    });
+
+    // Update the Ride status
+    test("Update Ride status as [driver] as end the ride", async () => {
+      try {
+        const updateRideResponse: { message: string } = await updateRideStatus(
+          driverAuthToken,
+          jobId,
+          12,
+          "",
+          "customerOtp"
+        );
+        expect(updateRideResponse.message).toBe("Success.");
+      } catch (error) {
+        console.log(error);
+        expect(error).toBe(null);
+      }
+    });
+
+    // Mark the ride amount as Paid
+    test("Mark as Paid as a [driver]", async () => {
+      try {
+        const markAsPaidResponse = await markAsPaid(driverAuthToken, jobId);
+        expect(markAsPaidResponse.message).toBe("Success.");
+      } catch (error) {
+        console.log(error);
+        expect(error).toBe(null);
+      }
+    });
+  }
+
+  // Driver gives the review and rating of the customer
+  test("Give the Review and Rating as a [driver]", async () => {
+    try {
+      const reviewAndRatingResponse = await reviewAndRating(
+        driverAuthToken,
+        jobId
+      );
+      expect(reviewAndRatingResponse.message).toBe("Success.");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Make the driver offline
+  test("Check driver availability and make him offline [driver]", async () => {
+    try {
+      const driverAvailabilityResponse = await driverAvailability(
+        driverAuthToken,
+        4,
+        testEnv.VEHICLE_ID,
+        testEnv.CITY_ID,
+        testEnv.STORE_ID
+      );
+
+      expect(driverAvailabilityResponse.message).toBe("Success");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Active Ride Details
+  test("Active Ride Response", async () => {
+    try {
+      const activeRideResponse = await activeRide(customerAuthToken);
+      expect(activeRideResponse.message).toBe("Success");
+      expect(activeRideResponse.data[0].bookingId).toBe(jobId);
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Ratable Attribute
+  test("Ratable attribute", async () => {
+    try {
+      const ratableAttributeResponse = await ratableAttribute(
+        customerAuthToken,
+        jobId
+      );
+      expect(ratableAttributeResponse.message).toBe("Success.");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+
+  // Customer rating
+  test("Customer rating", async () => {
+    try {
+      const customerRatingResponse = await customerRating(
+        customerAuthToken,
+        jobId
+      );
+      expect(customerRatingResponse.message).toBe("Success.");
+    } catch (error) {
+      console.log(error);
+      expect(error).toBe(null);
+    }
+  });
+});

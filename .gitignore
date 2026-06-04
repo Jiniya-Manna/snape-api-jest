@@ -1,0 +1,7 @@
+node_modules/
+dist/
+jest-cache/
+.yarn
+package-lock.json
+.env
+reports/*.html
